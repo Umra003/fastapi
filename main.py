@@ -106,7 +106,7 @@ def get_student(student_id: int):
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
 
-    query = "SELECT * FROM students WHERE id = %s"
+    query = "SELECT * FROM student WHERE id = %s"
 
     cursor.execute(query, (student_id,))
 
@@ -122,6 +122,8 @@ def get_student(student_id: int):
         )
 
     return student
+
+
 
 
 @app.put("/students/{student_id}")
@@ -160,4 +162,87 @@ def update_student(student_id: int, student: Student):
 
     return {
         "message": "Student updated successfully"
+    }
+
+class StudentUpdate(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    course: str | None = None
+
+
+@app.patch("/students/{student_id}")
+def patch_student(student_id: int, student: StudentUpdate):
+
+    data = student.model_dump(exclude_unset=True)
+
+    if not data:
+        raise HTTPException(
+            status_code=400,
+            detail="No fields provided for update"
+        )
+
+    allowed_fields = {"name", "email", "course"}
+
+    if not set(data).issubset(allowed_fields):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid fields"
+        )
+
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    set_clause = ", ".join(
+        [f"{field} = %s" for field in data]
+    )
+
+    query = f"UPDATE student SET {set_clause} WHERE id = %s"
+
+    values = tuple(data.values()) + (student_id,)
+
+    cursor.execute(query, values)
+
+    connection.commit()
+
+    updated_rows = cursor.rowcount
+
+    cursor.close()
+    connection.close()
+
+    if updated_rows == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found or no changes made"
+        )
+
+    return {
+        "message": "Student details updated successfully"
+    }
+
+
+@app.delete("/students/{student_id}")
+def delete_student(student_id: int):
+
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    query = "DELETE FROM student WHERE id = %s"
+
+    cursor.execute(query, (student_id,))
+
+    connection.commit()
+
+    deleted_rows = cursor.rowcount
+
+    cursor.close()
+    connection.close()
+
+    if deleted_rows == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found"
+        )
+
+    return {
+        "message": "Student deleted successfully"
     }
